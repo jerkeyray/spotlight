@@ -1,7 +1,16 @@
-# Spotlight
-ESP32 Spotify lamp with a 16x2 I2C LCD and RGB LED.
+<h1 align="center">Spotlight</h1>
 
-<img width="1600" height="1200" alt="image" src="https://github.com/user-attachments/assets/92dda405-cca9-4377-b5a0-76f8ace3be5b" />
+<p align="center">
+  <strong>Spotify-powered RGB desk lamp with an ESP32 and Rust server.</strong>
+</p>
+
+<p align="center">
+  <img
+    src="https://github.com/user-attachments/assets/92dda405-cca9-4377-b5a0-76f8ace3be5b"
+    alt="Spotlight desk lamp"
+    width="720"
+  />
+</p>
 
 The Rust server reads your currently playing Spotify track, picks a dominant album-art color, and exposes:
 

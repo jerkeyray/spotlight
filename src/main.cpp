@@ -30,12 +30,20 @@ const unsigned long WIFI_CONNECT_TIMEOUT_MS = 15000;
 const unsigned long WIFI_RETRY_INTERVAL_MS = 10000;
 const unsigned long POLL_INTERVAL_MS = 5000;
 const unsigned long HTTP_TIMEOUT_MS = 3000;
+const unsigned long SCROLL_INTERVAL_MS = 350;
+
 
 const char* ssid = WIFI_SSID;
 const char* password = WIFI_PASSWORD;
 const char* serverUrl = SERVER_URL;
 
 unsigned long lastWifiAttemptMs = 0;
+unsigned long lastPollMs = 0;
+unsigned long lastScrollMs = 0;
+int titleScrollIndex = 0;
+String currentTitle = "";
+String currentArtist = "";
+
 
 void printRow(int row, const char* text) {
     lcd.setCursor(0, row);
@@ -49,6 +57,54 @@ void printRow(int row, const char* text) {
 void showStatus(const char* line1, const char* line2) {
     printRow(0, line1);
     printRow(1, line2);
+}
+
+String lcdWindow(const String& text, int start) {
+    String padded = text + "   ";
+
+    while (padded.length() < LCD_COLUMNS) {
+        padded += " ";
+    }
+
+    if (padded.length() <= LCD_COLUMNS) {
+        return padded;
+    }
+
+    String looped = padded + text;
+    return looped.substring(start, start + LCD_COLUMNS);
+}
+
+void resetTrackDisplay(const char* title, const char* artist) {
+    String nextTitle = title;
+    String nextArtist = artist;
+
+    if (nextTitle == currentTitle && nextArtist == currentArtist) {
+        return;
+    }
+
+    currentTitle = nextTitle;
+    currentArtist = nextArtist;
+    titleScrollIndex = 0;
+    lastScrollMs = 0;
+
+    printRow(0, lcdWindow(currentTitle, 0).c_str());
+    printRow(1, currentArtist.c_str());
+}
+
+void updateTitleScroll() {
+    if (currentTitle.length() <= LCD_COLUMNS) {
+        return;
+    }
+
+    if (millis() - lastScrollMs < SCROLL_INTERVAL_MS) {
+        return;
+    }
+
+    lastScrollMs = millis();
+
+    String padded = currentTitle + "   ";
+    titleScrollIndex = (titleScrollIndex + 1) % padded.length();
+    printRow(0, lcdWindow(currentTitle, titleScrollIndex).c_str());
 }
 
 void setColor(int r, int g, int b) {
@@ -98,7 +154,7 @@ void updateDisplayFromPayload(const String& payload) {
     int g = doc["g"] | 0;
     int b = doc["b"] | 0;
 
-    showStatus(title, artist);
+    resetTrackDisplay(title, artist);
     setColor(r, g, b);
 }
 
@@ -121,16 +177,7 @@ void setup() {
     connectWifi();
 }
 
-void loop() {
-    if (WiFi.status() != WL_CONNECTED) {
-        showStatus("WiFi offline", "Reconnecting");
-        if (millis() - lastWifiAttemptMs >= WIFI_RETRY_INTERVAL_MS) {
-            connectWifi();
-        }
-        delay(POLL_INTERVAL_MS);
-        return;
-    }
-
+void pollServer() {
     HTTPClient http;
     http.setTimeout(HTTP_TIMEOUT_MS);
     http.begin(serverUrl);
@@ -145,9 +192,33 @@ void loop() {
         Serial.print("HTTP request failed: ");
         Serial.println(httpCode);
         showStatus("Server error", "Check endpoint");
+        currentTitle = "";
+        currentArtist = "";
     }
 
     http.end();
+}
 
-    delay(POLL_INTERVAL_MS);
+void loop() {
+    if (WiFi.status() != WL_CONNECTED) {
+        showStatus("WiFi offline", "Reconnecting");
+        currentTitle = "";
+        currentArtist = "";
+
+        if (millis() - lastWifiAttemptMs >= WIFI_RETRY_INTERVAL_MS) {
+            connectWifi();
+        }
+
+        delay(100);
+        return;
+    }
+
+    updateTitleScroll();
+
+    if (millis() - lastPollMs >= POLL_INTERVAL_MS) {
+        lastPollMs = millis();
+        pollServer();
+    }
+
+    delay(20);
 }

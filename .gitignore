@@ -1,0 +1,5 @@
+.pio
+.env
+include/config.h
+temp/
+server/target/
